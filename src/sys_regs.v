@@ -1,5 +1,5 @@
 /*
- * SYS registers (base 0x4000, spec ยง5.1).
+ * SYS registers (base 0x4000, spec section 5.1).
  *
  *   0x00 ID       RO  chip identifier
  *   0x04 VERSION  RO  architecture version
@@ -49,7 +49,7 @@ module sys_regs #(
   endfunction
 
   // Register number = byte offset / 4. addr[1:0] (byte inside the register)
-  // is ignored: wstrb says which bytes are written (spec ง5 bus rules).
+  // is ignored: wstrb says which bytes are written (spec section 5 bus rules).
   wire [5:0] reg_idx = addr[7:2];
   wire       wr      = sel && we;
   wire [1:0] _unused = addr[1:0];

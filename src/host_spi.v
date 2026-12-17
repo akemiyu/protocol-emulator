@@ -1,7 +1,7 @@
 /*
  * Host port: SPI target (mode 0, MSB first) that masters the register bus.
  *
- * Commands (spec §7):
+ * Commands (spec section 7):
  *   02 AH AL D0 D1 D2 D3 ...     WRITE words, address auto-increments by 4
  *   03 AH AL xx  -> D0 D1 D2 D3  READ words (xx = dummy byte), auto-increment
  *   9F           -> I0 I1 I2 I3  ID (does not touch the bus)
@@ -9,7 +9,7 @@
  *
  * SCK is not used as a clock. It is synchronized into clk and its edges are
  * detected, so the whole chip stays on one clock (spec rule 1). Cost: SCK must
- * be much slower than clk (see spec §7 for the limit).
+ * be much slower than clk (see spec section 7 for the limit).
  *
  * SPDX-License-Identifier: Apache-2.0
  */

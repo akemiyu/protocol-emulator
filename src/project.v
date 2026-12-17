@@ -2,7 +2,7 @@
  * Protocol emulator: top level.
  *
  * Week 1 skeleton: reset synchronizer, MODE pin, host port (SPI), register
- * bus decoder, SYS registers. See docs/spec.md §3 (pins), §5 (bus), §7 (host).
+ * bus decoder, SYS registers. See docs/spec.md section 3 (pins), section 5 (bus), section 7 (host).
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -57,7 +57,7 @@ module tt_um_akemiyu (
   );
 
   // ------------------------------------------------------------ address decoder
-  // Each block owns a 256-byte window chosen by addr[15:8] (spec §5.1).
+  // Each block owns a 256-byte window chosen by addr[15:8] (spec section 5.1).
   wire sel_sys = bus_valid && (bus_addr[15:8] == 8'h40);
 
   wire [31:0] sys_rdata;
