@@ -1,40 +1,140 @@
 # SPDX-FileCopyrightText: © 2024 Tiny Tapeout
 # SPDX-License-Identifier: Apache-2.0
+"""Week 1 tests: host port (SPI) + register bus + SYS registers."""
 
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles
 
+from spi_host import SpiHost
 
-@cocotb.test()
-async def test_project(dut):
-    dut._log.info("Start")
+CHIP_ID = 0x5045_4D55  # "PEMU"
 
-    # Set the clock period to 10 us (100 KHz)
-    clock = Clock(dut.clk, 10, unit="us")
-    cocotb.start_soon(clock.start())
+# SYS register addresses (spec §5.1, src/sys_regs.v)
+SYS_ID       = 0x4000
+SYS_VERSION  = 0x4004
+SYS_CTRL     = 0x4008
+SYS_STATUS   = 0x400C
+SYS_SCRATCH0 = 0x4010
+SYS_SCRATCH1 = 0x4014
 
-    # Reset
-    dut._log.info("Reset")
+CLK_NS = 16  # ~62.5 MHz, close to the 60 MHz target
+
+
+async def setup(dut, half=5):
+    """Start the clock, reset the chip, return an SPI host in host mode."""
+    cocotb.start_soon(Clock(dut.clk, CLK_NS, unit="ns").start())
+    host = SpiHost(dut, half=half)
     dut.ena.value = 1
-    dut.ui_in.value = 0
     dut.uio_in.value = 0
     dut.rst_n.value = 0
     await ClockCycles(dut.clk, 10)
     dut.rst_n.value = 1
+    await ClockCycles(dut.clk, 10)
+    return host
 
-    dut._log.info("Test project behavior")
 
-    # Set the input values you want to test
-    dut.ui_in.value = 20
-    dut.uio_in.value = 30
+@cocotb.test()
+async def test_id(dut):
+    """9F returns the chip ID without touching the bus."""
+    host = await setup(dut)
+    assert await host.read_id() == CHIP_ID
 
-    # Wait for one clock cycle to see the output values
-    await ClockCycles(dut.clk, 1)
 
-    # The following assersion is just an example of how to check the output values.
-    # Change it to match the actual expected output of your module:
-    assert dut.uo_out.value == 50
+@cocotb.test()
+async def test_sys_read_only(dut):
+    """ID and VERSION read correctly; writes to them are ignored."""
+    host = await setup(dut)
+    assert await host.read(SYS_ID) == CHIP_ID
+    assert await host.read(SYS_VERSION) == 0x0000_0001
+    await host.write(SYS_ID, 0x1234_5678)
+    assert await host.read(SYS_ID) == CHIP_ID
 
-    # Keep testing the module by changing the input values, waiting for
-    # one or more clock cycles, and asserting the expected output values.
+
+@cocotb.test()
+async def test_scratch_write_read(dut):
+    """A written register reads back the same value."""
+    host = await setup(dut)
+    assert await host.read(SYS_SCRATCH0) == 0  # reset value
+    for value in (0x1234_5678, 0xFFFF_FFFF, 0x8000_0001, 0):
+        await host.write(SYS_SCRATCH0, value)
+        assert await host.read(SYS_SCRATCH0) == value
+
+
+@cocotb.test()
+async def test_auto_increment(dut):
+    """Multi-word write and read step the address by 4."""
+    host = await setup(dut)
+    await host.write(SYS_SCRATCH0, [0xAAAA_0001, 0xBBBB_0002])
+    assert await host.read(SYS_SCRATCH0) == 0xAAAA_0001
+    assert await host.read(SYS_SCRATCH1) == 0xBBBB_0002
+    # One READ streaming 4 words: ID, VERSION, CTRL, STATUS
+    assert await host.read(SYS_ID, 4) == [CHIP_ID, 0x0000_0001, 0, 1]
+
+
+@cocotb.test()
+async def test_ctrl_bits(dut):
+    """CTRL keeps only its 2 defined bits; STATUS shows MODE."""
+    host = await setup(dut)
+    await host.write(SYS_CTRL, 0xFFFF_FFFF)
+    assert await host.read(SYS_CTRL) == 0x3
+    await host.write(SYS_CTRL, 0x1)
+    assert await host.read(SYS_CTRL) == 0x1
+    assert await host.read(SYS_STATUS) == 0x1  # MODE = 1 (host mode)
+
+
+@cocotb.test()
+async def test_unmapped(dut):
+    """Unmapped addresses read 0xDEADBEEF; unused SYS offsets read 0."""
+    host = await setup(dut)
+    assert await host.read(0x1234) == 0xDEAD_BEEF
+    assert await host.read(0x4100) == 0xDEAD_BEEF
+    assert await host.read(0x40FC) == 0
+
+
+@cocotb.test()
+async def test_run_mode_ignores_host(dut):
+    """With MODE = 0 the host port is off: no response, no writes."""
+    host = await setup(dut)
+    await host.write(SYS_SCRATCH0, 0x5555_AAAA)
+    host.set_mode(False)
+    await ClockCycles(dut.clk, 10)
+    assert await host.read_id() == 0
+    await host.write(SYS_SCRATCH0, 0x1111_1111)  # must be ignored
+    host.set_mode(True)
+    await ClockCycles(dut.clk, 10)
+    assert await host.read(SYS_SCRATCH0) == 0x5555_AAAA  # state kept, write ignored
+
+
+@cocotb.test()
+async def test_bad_command_then_recover(dut):
+    """An unknown command is ignored, and the next transaction works."""
+    host = await setup(dut)
+    await host.transfer([0x55, 0x40, 0x10, 0x12, 0x34, 0x56, 0x78])
+    assert await host.read(SYS_SCRATCH0) == 0
+    assert await host.read_id() == CHIP_ID
+
+
+async def _speed_check(dut, half):
+    host = await setup(dut, half=half)
+    assert await host.read_id() == CHIP_ID
+    await host.write(SYS_SCRATCH0, [0xCAFE_F00D, 0x0BAD_BEEF])
+    assert await host.read(SYS_SCRATCH0, 2) == [0xCAFE_F00D, 0x0BAD_BEEF]
+
+
+@cocotb.test()
+async def test_speed_clk_div10(dut):
+    """SCK = clk/10 (~6 MHz at 60 MHz)."""
+    await _speed_check(dut, half=5)
+
+
+@cocotb.test()
+async def test_speed_clk_div8(dut):
+    """SCK = clk/8 (~7.5 MHz), the limit currently in spec §7."""
+    await _speed_check(dut, half=4)
+
+
+@cocotb.test(expect_fail=True)
+async def test_speed_clk_div6(dut):
+    """SCK = clk/6 is too fast: MISO arrives one SCK edge late (documents the limit)."""
+    await _speed_check(dut, half=3)
