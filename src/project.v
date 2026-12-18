@@ -61,14 +61,20 @@ module tt_um_akemiyu (
   // SRAM: 4 KB at 0x0000-0x0FFF (0x1000-0x3FFF reserved for a larger macro).
   wire sel_sram = bus_valid && (bus_addr[15:12] == 4'h0);
   wire sel_sys  = bus_valid && (bus_addr[15:8] == 8'h40);
+  // Engine 0 registers: 0x5000-0x503F (engine n at 0x5000 + n*0x40)
+  wire sel_eng0 = bus_valid && (bus_addr[15:8] == 8'h50) && (bus_addr[7:6] == 2'd0);
+  // Engine instruction memory: 0x5800-0x58FF (64 words)
+  wire sel_imem = bus_valid && (bus_addr[15:8] == 8'h58);
 
-  wire [31:0] sys_rdata, sram_rdata;
+  wire [31:0] sys_rdata, sram_rdata, eng0_rdata, imem_rdata;
   wire        sram_ready;
 
   // Registers answer in the same cycle; the SRAM takes 3 cycles.
   assign bus_ready = sel_sram ? sram_ready : bus_valid;
   assign bus_rdata = sel_sram ? sram_rdata :
-                     sel_sys  ? sys_rdata  : 32'hDEAD_BEEF;
+                     sel_sys  ? sys_rdata  :
+                     sel_eng0 ? eng0_rdata :
+                     sel_imem ? imem_rdata : 32'hDEAD_BEEF;
 
   // ------------------------------------------------------------ SRAM
   sram_ctrl u_sram (
@@ -87,12 +93,42 @@ module tt_um_akemiyu (
       .mode(mode), .cpu_run(cpu_run), .halt_pins(halt_pins)
   );
 
+  // ------------------------------------------------------------ bit engine 0
+  // TEMPORARY pin wiring until the pin layer and crossbar exist:
+  //   engine inputs I0-I6 = ui_in[6:0], I7-I14 = uio_in[7:0], I15 = 0
+  //   engine outputs O0-O7 = uo_out[7:0] (uio pins stay inputs for now)
+  wire [14:0] pins_s;
+  sync2 #(.WIDTH(15)) u_pin_sync (
+      .clk(clk), .rst_n(rst_n_s), .d({uio_in, ui_in[6:0]}), .q(pins_s)
+  );
+
+  wire [5:0]  eng0_pc;
+  wire [15:0] eng0_instr;
+  wire [7:0]  eng0_out, eng0_oe;
+
+  engine_imem u_imem (
+      .clk(clk), .rst_n(rst_n_s),
+      .sel(sel_imem), .we(bus_we), .addr(bus_addr[7:0]),
+      .wdata(bus_wdata), .wstrb(bus_wstrb), .rdata(imem_rdata),
+      .rd_addr(eng0_pc), .rd_data(eng0_instr)
+  );
+
+  bit_engine u_eng0 (
+      .clk(clk), .rst_n(rst_n_s),
+      .halt(mode), .tick(1'b1),
+      .sel(sel_eng0), .we(bus_we), .addr(bus_addr[5:0]),
+      .wdata(bus_wdata), .wstrb(bus_wstrb), .rdata(eng0_rdata),
+      .pc_o(eng0_pc), .instr(eng0_instr),
+      .in_pins({1'b0, pins_s}),
+      .out_val(eng0_out), .out_oe(eng0_oe)
+  );
+
   // ------------------------------------------------------------ pins
-  // Host mode: MISO on uo_out[0]. Run-mode pins come with the pin layer.
-  assign uo_out  = {7'd0, mode ? host_miso : 1'b0};
+  // Host mode: MISO on uo_out[0]; the other outputs hold (engines are halted).
+  assign uo_out  = {eng0_out[7:1], mode ? host_miso : eng0_out[0]};
   assign uio_out = 8'd0;
   assign uio_oe  = 8'd0;
 
-  wire _unused = &{ena, ui_in[6:3], uio_in, cpu_run, halt_pins, 1'b0};
+  wire _unused = &{ena, cpu_run, halt_pins, eng0_oe, 1'b0};
 
 endmodule

@@ -23,6 +23,8 @@ project:
     - "sys_regs.v"
     - "sram_ctrl.v"
     - "sram_bb.v"
+    - "engine_imem.v"
+    - "bit_engine.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
 # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).

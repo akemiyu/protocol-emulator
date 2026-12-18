@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = project.v sync2.v host_spi.v sys_regs.v sram_ctrl.v sram_bb.v
+PROJECT_SOURCES = project.v sync2.v host_spi.v sys_regs.v sram_ctrl.v sram_bb.v engine_imem.v bit_engine.v
 
 # Behavioural model of the IHP SRAM macro (RTL and gate level simulation).
 # SIM also skips the macro's blackbox declaration in src/sram_bb.v.
@@ -49,7 +49,7 @@ VERILOG_SOURCES += $(PWD)/tb.v
 TOPLEVEL = tb
 
 # List test modules to run, separated by commas and without the .py suffix:
-COCOTB_TEST_MODULES = test
+COCOTB_TEST_MODULES = test,test_engine
 
 # include cocotb's make rules to take care of the simulator setup
 include $(shell cocotb-config --makefiles)/Makefile.sim

@@ -339,6 +339,9 @@ shorter than I2C because stuffing, CRC and line coding run in the helpers (`OUT 
 | Side-set with optional enable | Clock stretching and clock outputs without extra instructions |
 
 ## 9. Open items
-1. Exact bit positions of every configuration field (fixed when the RTL is written).
+1. Exact bit positions of every configuration field. Fixed so far (step 1, `src/bit_engine.v`):
+   `CTRL` [0] EN, [1] RESTART · `EXECCTRL` [5:0] WRAP_BOTTOM, [13:8] WRAP_TOP, [19:16] JMP_PIN ·
+   `PINCTRL` [18:16] SET_BASE, [22:20] SET_COUNT · `ORIGIN` [5:0] ·
+   `STATUS` [5:0] PC, [11:8] delay left, [31:16] current instruction. The rest follow with later steps.
 2. USB and 10BASE-T programs (with the stretch helpers).
 3. Assembler: `tools/asm.py`, emitting relocatable programs plus configuration.

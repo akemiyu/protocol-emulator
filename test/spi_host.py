@@ -32,6 +32,10 @@ class SpiHost:
     def set_mode(self, host):
         self._set(MODE, 1 if host else 0)
 
+    def set_pin(self, bit, val):
+        """Drive one ui_in pin (for run-mode inputs such as engine I3-I6)."""
+        self._set(bit, val)
+
     def _miso(self):
         return int(self.dut.uo_out.value) & 1
 
