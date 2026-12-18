@@ -115,6 +115,50 @@ async def test_bad_command_then_recover(dut):
     assert await host.read_id() == CHIP_ID
 
 
+SRAM_BASE = 0x0000
+SRAM_SIZE = 0x1000  # 4 KB: 1024 x 32 IHP macro
+
+
+@cocotb.test()
+async def test_sram_write_read(dut):
+    """Single words at the first, middle and last SRAM addresses."""
+    host = await setup(dut)
+    cases = {SRAM_BASE: 0x1234_5678, 0x0800: 0xA5A5_5A5A, SRAM_SIZE - 4: 0xFFFF_FFFF}
+    for addr, value in cases.items():
+        await host.write(addr, value)
+    for addr, value in cases.items():
+        assert await host.read(addr) == value, f"SRAM @ {addr:#06x}"
+
+
+@cocotb.test()
+async def test_sram_burst(dut):
+    """A multi-word write and read stream through consecutive SRAM words."""
+    host = await setup(dut)
+    data = [(0x0101_0101 * i) ^ 0xDEAD_0000 for i in range(16)]
+    await host.write(0x0100, data)
+    assert await host.read(0x0100, len(data)) == data
+
+
+@cocotb.test()
+async def test_sram_no_aliasing(dut):
+    """Writing one word does not change its neighbours."""
+    host = await setup(dut)
+    await host.write(0x0200, [0x1111_1111, 0x2222_2222, 0x3333_3333])
+    await host.write(0x0204, 0xCAFE_BABE)
+    assert await host.read(0x0200, 3) == [0x1111_1111, 0xCAFE_BABE, 0x3333_3333]
+
+
+@cocotb.test()
+async def test_sram_bounds(dut):
+    """Past the 4 KB macro (0x1000-0x3FFF) reads 0xDEADBEEF and writes are ignored."""
+    host = await setup(dut)
+    await host.write(0x0000, 0x0BAD_F00D)
+    await host.write(SRAM_SIZE, 0x1234_5678)  # must not wrap around to 0x0000
+    assert await host.read(SRAM_SIZE) == 0xDEAD_BEEF
+    assert await host.read(0x3FFC) == 0xDEAD_BEEF
+    assert await host.read(0x0000) == 0x0BAD_F00D
+
+
 async def _speed_check(dut, half):
     host = await setup(dut, half=half)
     assert await host.read_id() == CHIP_ID

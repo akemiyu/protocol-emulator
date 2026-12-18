@@ -117,7 +117,8 @@ chained in any order or bypassed, without a fixed pipeline.
 
 | Range | Block | Contents |
 |---|---|---|
-| `0x0000–0x3FFF` | SRAM | CPU code, data, packet buffers, trace buffer (actual size = IHP macro, TBD) |
+| `0x0000–0x0FFF` | SRAM | 4 KB (IHP `RM_IHPSG13_1P_1024x32_c2_bm_bist`): CPU code, data, packet buffers, trace buffer |
+| `0x1000–0x3FFF` | reserved | for a larger SRAM; reads `0xDEAD_BEEF` |
 | `0x4000` | SYS | ID, version, control, status, IRQ, performance counters |
 | `0x4100` | PINS | per-pin mode (push-pull / open-drain / input), glitch filter, crossbar selects |
 | `0x4200` | NCO ×N | increment, enable, phase |
@@ -228,13 +229,16 @@ The demo-board loader (MicroPython on the RP2350) implements this sequence.
 | Clock recovery units | 1 | 1–2 |
 | CRC units | 2 (RX + TX) | 1–2 |
 | Crossbar sources | ~48 | 32–64 |
-| SRAM | TBD (IHP macro) | |
+| SRAM | 4 KB (1 × 1024×32 macro, ~14 % of 8x4) | 1–4 KB (256×32, 512×32, 1024×32) |
 | Trace width | 8 signals | 4–16 |
 
 ---
 
 ## 10. Open items
-1. IHP CMOS5L SRAM macro sizes and read latency (see TinyTapeout `ttihp-cmos5l-sram-example`).
+1. ~~SRAM macro~~ **Decided:** one `RM_IHPSG13_1P_1024x32_c2_bm_bist` (4 KB, 416.6 × 336.5 µm),
+   integrated as in TinyTapeout `ttihp-cmos5l-sram-example`. Bus access = 3 cycles (all macro inputs
+   registered). Clock-to-output ≈ 7.5 ns at the slow corner. Power scheme not yet proven in silicon:
+   the host-port fallback to the engine FIFOs (§6.5) stays.
 2. Pad toggle rate (decides USB full speed, 10BASE-T edge quality).
 3. Achievable clock after hardening.
 4. Exact crossbar source list (finalize after `isa.md`).

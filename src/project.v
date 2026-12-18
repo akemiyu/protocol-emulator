@@ -58,12 +58,25 @@ module tt_um_akemiyu (
 
   // ------------------------------------------------------------ address decoder
   // Each block owns a 256-byte window chosen by addr[15:8] (spec section 5.1).
-  wire sel_sys = bus_valid && (bus_addr[15:8] == 8'h40);
+  // SRAM: 4 KB at 0x0000-0x0FFF (0x1000-0x3FFF reserved for a larger macro).
+  wire sel_sram = bus_valid && (bus_addr[15:12] == 4'h0);
+  wire sel_sys  = bus_valid && (bus_addr[15:8] == 8'h40);
 
-  wire [31:0] sys_rdata;
+  wire [31:0] sys_rdata, sram_rdata;
+  wire        sram_ready;
 
-  assign bus_ready = bus_valid;  // all current slaves answer in one cycle
-  assign bus_rdata = sel_sys ? sys_rdata : 32'hDEAD_BEEF;
+  // Registers answer in the same cycle; the SRAM takes 3 cycles.
+  assign bus_ready = sel_sram ? sram_ready : bus_valid;
+  assign bus_rdata = sel_sram ? sram_rdata :
+                     sel_sys  ? sys_rdata  : 32'hDEAD_BEEF;
+
+  // ------------------------------------------------------------ SRAM
+  sram_ctrl u_sram (
+      .clk(clk), .rst_n(rst_n_s),
+      .sel(sel_sram), .we(bus_we), .addr(bus_addr[11:0]),
+      .wdata(bus_wdata), .wstrb(bus_wstrb),
+      .ready(sram_ready), .rdata(sram_rdata)
+  );
 
   // ------------------------------------------------------------ SYS registers
   wire cpu_run, halt_pins;
