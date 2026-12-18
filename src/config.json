@@ -43,13 +43,15 @@
 
   "//": "Macro at the bottom left, flipped (FS) so its pins (bottom edge) face up towards the logic.",
   "//": "x = 3.36 puts the macro's power columns under the PDN stripes. Instance u_sram.sram after flattening.",
+  "//": "LEF: trimmed copy in src/sram (see its README): the PDK LEF's Metal4 OBS band between VDD! and VDDARRAY!",
+  "//": "has no metal in the GDS at the power columns, and OpenROAD 26Q4's IR-drop check reports stripes through it as shorts.",
   "MACROS": {
     "RM_IHPSG13_1P_1024x32_c2_bm_bist": {
       "instances": {
         "u_sram.sram": { "location": [3.36, 3.78], "orientation": "FS" }
       },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_1024x32_c2_bm_bist.gds"],
-      "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_1024x32_c2_bm_bist.lef"],
+      "lef": ["dir::sram/RM_IHPSG13_1P_1024x32_c2_bm_bist.lef"],
       "lib": {
         "*_typ_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x32_c2_bm_bist_typ_1p20V_25C.lib"],
         "*_fast_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x32_c2_bm_bist_fast_1p32V_m55C.lib"],
