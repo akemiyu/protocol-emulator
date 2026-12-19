@@ -13,7 +13,10 @@
 
   "//": "PL_TARGET_DENSITY_PCT - You can increase this if Global Placement fails with error GPL-0302.",
   "//": "Users have reported that values up to 80 worked well for them.",
-  "PL_TARGET_DENSITY_PCT": 60,
+  "//": "35, not 60: with the engine's 64x16 flop IMEM (10k cells), 60 packed everything into the left half",
+  "//": "next to the pins, and the congested area above the SRAM pushed 419 routes into the macro.",
+  "//": "Std cells use ~19% of the free area, so 35 still leaves margin.",
+  "PL_TARGET_DENSITY_PCT": 35,
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
