@@ -11,3 +11,14 @@ test/sim_build
 test/__pycache__/
 test/results.xml
 test/gate_level_netlist.v
+
+# simulation outputs, in any test folder
+sim_build/
+__pycache__/
+results.xml
+
+# stray local compile output
+sim.out
+
+# Claude Code local config/worktrees
+.claude/
